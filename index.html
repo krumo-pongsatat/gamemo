@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมตรวจเสียงห้องเรียน</title>
+    <!-- เรียกใช้ Tailwind CSS ผ่าน CDN สำหรับตกแต่งหน้าตา -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* อนิเมชั่นเสริมสำหรับ SVG */
+        @keyframes bounce {
+            0%, 100% { transform: translateY(-5%); }
+            50% { transform: translateY(0); }
+        }
+        @keyframes pulse-slow {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        .animate-bounce-cat {
+            animation: bounce 0.5s infinite;
+        }
+        .animate-pulse-zzz {
+            animation: pulse-slow 2s infinite;
+        }
+    </style>
+</head>
+<body id="main-container" class="min-h-screen flex flex-col items-center justify-center p-6 transition-colors duration-500 bg-blue-50 font-sans">
+
+    <!-- Header & Score -->
+    <div class="text-center mb-8 text-gray-800">
+        <h1 class="text-4xl font-bold mb-4">เกมตรวจจับเสียงห้องเรียน 🤫</h1>
+        <p class="text-lg mb-6">ถ้าระดับความดังเกิน <span class="font-bold text-red-600">20</span> น้องแมวจะตื่นและโดนหักคะแนน!</p>
+        
+        <!-- กล่องคะแนน -->
+        <div class="bg-white px-8 py-4 rounded-2xl shadow-md border-2 border-gray-100 inline-block">
+            <h2 class="text-gray-500 font-semibold mb-1">คะแนนความเงียบ (วินาที)</h2>
+            <div id="score-display" class="text-6xl font-black text-blue-500 transition-colors duration-300">
+                0
+            </div>
+            <p id="score-status" class="text-sm font-medium mt-2 text-gray-400">รอเริ่มเกม...</p>
+        </div>
+    </div>
+
+    <!-- Cat Character Area -->
+    <div class="relative mb-12">
+        <div id="cat-bg" class="w-64 h-64 rounded-full flex items-center justify-center transition-all duration-300 shadow-2xl bg-blue-200">
+            
+            <!-- แมวตื่น (SVG) - ซ่อนไว้ตอนเริ่ม -->
+            <svg id="cat-awake" viewBox="0 0 100 100" class="w-48 h-48 drop-shadow-md animate-bounce-cat hidden">
+                <circle cx="50" cy="50" r="45" fill="#fca5a5" />
+                <polygon points="15,20 5,40 30,25" fill="#f87171" />
+                <polygon points="85,20 95,40 70,25" fill="#f87171" />
+                <circle cx="35" cy="45" r="8" fill="#ffffff" />
+                <circle cx="35" cy="45" r="3" fill="#000000" />
+                <circle cx="65" cy="45" r="8" fill="#ffffff" />
+                <circle cx="65" cy="45" r="3" fill="#000000" />
+                <circle cx="50" cy="65" r="6" fill="#000000" />
+                <line x1="20" y1="20" x2="10" y2="10" stroke="#ef4444" stroke-width="3" stroke-linecap="round" />
+                <line x1="80" y1="20" x2="90" y2="10" stroke="#ef4444" stroke-width="3" stroke-linecap="round" />
+            </svg>
+
+            <!-- แมวหลับ (SVG) -->
+            <svg id="cat-asleep" viewBox="0 0 100 100" class="w-48 h-48 drop-shadow-md">
+                <circle cx="50" cy="50" r="45" fill="#bfdbfe" />
+                <polygon points="10,40 25,25 35,45" fill="#93c5fd" />
+                <polygon points="90,40 75,25 65,45" fill="#93c5fd" />
+                <path d="M 25 50 Q 35 55 45 50" fill="transparent" stroke="#1e3a8a" stroke-width="3" stroke-linecap="round" />
+                <path d="M 55 50 Q 65 55 75 50" fill="transparent" stroke="#1e3a8a" stroke-width="3" stroke-linecap="round" />
+                <path d="M 45 65 Q 50 70 55 65" fill="transparent" stroke="#1e3a8a" stroke-width="2" stroke-linecap="round" />
+                <text x="70" y="25" font-size="12" fill="#1e3a8a" class="animate-pulse-zzz">Z</text>
+                <text x="80" y="15" font-size="10" fill="#1e3a8a" class="animate-pulse-zzz" style="animation-delay: 0.3s">z</text>
+                <text x="90" y="8" font-size="8" fill="#1e3a8a" class="animate-pulse-zzz" style="animation-delay: 0.6s">z</text>
+            </svg>
+
+        </div>
+        
+        <!-- ข้อความสถานะ -->
+        <div class="absolute -bottom-8 left-1/2 transform -translate-x-1/2 w-full text-center">
+            <span id="cat-text" class="text-xl font-bold text-blue-600">
+                คร่อก... ฟี้... 😴
+            </span>
+        </div>
+    </div>
+
+    <!-- Volume Meter -->
+    <div class="w-full max-w-2xl bg-white p-6 rounded-2xl shadow-lg border border-gray-100">
+        <div class="flex justify-between items-end mb-2">
+            <span class="font-semibold text-gray-700">แถบวัดความดังเสียง</span>
+            <span id="volume-text" class="font-bold text-2xl text-green-500">
+                0 / 100
+            </span>
+        </div>
+        
+        <div class="relative h-10 bg-gray-200 rounded-full overflow-hidden">
+            <!-- แถบระดับเสียง -->
+            <div id="volume-bar" class="h-full transition-all duration-75 ease-out rounded-full bg-green-400" style="width: 0%"></div>
+            
+            <!-- เส้น Threshold -->
+            <div class="absolute top-0 bottom-0 border-l-4 border-red-600 border-dashed z-10" style="left: 20%">
+                <span class="absolute -top-7 -left-3 text-xs font-bold text-red-600 bg-red-100 px-2 py-1 rounded-md">
+                    ลิมิต 20
+                </span>
+            </div>
+        </div>
+
+        <!-- ตัวปรับความไวเสียง (Sensitivity) -->
+        <div class="mt-6 flex items-center justify-between">
+            <label class="text-sm text-gray-500 font-medium">ความไวไมโครโฟน:</label>
+            <input 
+                type="range" 
+                id="sensitivity-slider"
+                min="0.5" 
+                max="5" 
+                step="0.1" 
+                value="2.0" 
+                class="w-1/2 accent-blue-500"
+            />
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="mt-8 flex gap-4">
+        <button id="btn-start" class="px-8 py-4 bg-green-500 hover:bg-green-600 text-white font-bold rounded-full text-lg shadow-lg hover:shadow-xl transition-all flex items-center gap-2">
+            🎤 เริ่มการฟังเสียง
+        </button>
+        <button id="btn-stop" class="px-8 py-4 bg-gray-500 hover:bg-gray-600 text-white font-bold rounded-full text-lg shadow-lg hover:shadow-xl transition-all flex items-center gap-2 hidden">
+            ⏹ หยุดฟัง
+        </button>
+    </div>
+
+    <!-- Error Message -->
+    <div id="error-msg" class="mt-6 p-4 bg-red-100 text-red-700 rounded-lg max-w-md text-center hidden"></div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // ตัวแปรระบบ
+        let isListening = false;
+        let isAwake = false;
+        let volume = 0;
+        let score = 0;
+        let sensitivity = 2.0;
+        const threshold = 20;
+
+        let audioCtx;
+        let analyser;
+        let stream;
+        let animationId;
+        let scoreIntervalId;
+        let sleepTimeoutId;
+
+        // อ้างอิง DOM Elements
+        const mainContainer = document.getElementById('main-container');
+        const scoreDisplay = document.getElementById('score-display');
+        const scoreStatus = document.getElementById('score-status');
+        const catBg = document.getElementById('cat-bg');
+        const catAwake = document.getElementById('cat-awake');
+        const catAsleep = document.getElementById('cat-asleep');
+        const catText = document.getElementById('cat-text');
+        const volumeBar = document.getElementById('volume-bar');
+        const volumeText = document.getElementById('volume-text');
+        const sensitivitySlider = document.getElementById('sensitivity-slider');
+        const btnStart = document.getElementById('btn-start');
+        const btnStop = document.getElementById('btn-stop');
+        const errorMsg = document.getElementById('error-msg');
+
+        // อัปเดตความไวเสียงเมื่อเลื่อน Slider
+        sensitivitySlider.addEventListener('input', (e) => {
+            sensitivity = parseFloat(e.target.value);
+        });
+
+        // เริ่มการฟังเสียง
+        async function startListening() {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+                
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+                analyser = audioCtx.createAnalyser();
+                
+                const source = audioCtx.createMediaStreamSource(stream);
+                source.connect(analyser);
+                
+                analyser.fftSize = 256;
+                
+                isListening = true;
+                errorMsg.classList.add('hidden');
+                
+                // สลับปุ่ม
+                btnStart.classList.add('hidden');
+                btnStop.classList.remove('hidden');
+
+                // เริ่มลูปตรวจสอบเสียงและคะแนน
+                checkAudioLevel();
+                startScoreTimer();
+
+                scoreStatus.innerText = "กำลังนับคะแนน...";
+                scoreStatus.classList.replace('text-gray-400', 'text-green-500');
+
+            } catch (err) {
+                console.error("Error accessing microphone:", err);
+                errorMsg.innerText = 'ไม่สามารถเข้าถึงไมโครโฟนได้ กรุณาตรวจสอบการอนุญาตใช้งานไมโครโฟนบนเบราว์เซอร์';
+                errorMsg.classList.remove('hidden');
+            }
+        }
+
+        // หยุดฟังเสียง
+        function stopListening() {
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+            if (audioCtx) {
+                audioCtx.close();
+            }
+            cancelAnimationFrame(animationId);
+            clearInterval(scoreIntervalId);
+            clearTimeout(sleepTimeoutId);
+
+            isListening = false;
+            volume = 0;
+            
+            // รีเซ็ต UI ให้หลับ
+            setCatState(false);
+            updateVolumeUI(0);
+
+            // สลับปุ่ม
+            btnStart.classList.remove('hidden');
+            btnStop.classList.add('hidden');
+
+            scoreStatus.innerText = "หยุดการฟังเสียงแล้ว";
+            scoreStatus.classList.replace('text-green-500', 'text-gray-400');
+            scoreStatus.classList.replace('text-red-500', 'text-gray-400');
+        }
+
+        // ระบบจับเวลาคำนวณคะแนน (ทำงานทุกๆ 1 วินาที)
+        function startScoreTimer() {
+            scoreIntervalId = setInterval(() => {
+                if (!isListening) return;
+
+                if (isAwake) {
+                    // ถ้าแมวตื่น (เสียงดัง) หักคะแนน 1 วินาที
+                    score--;
+                    scoreStatus.innerText = "โดนหักคะแนน! (-1)";
+                    scoreStatus.className = "text-sm font-medium mt-2 text-red-500 font-bold animate-bounce";
+                } else {
+                    // ถ้าแมวหลับ (เสียงเงียบ) เพิ่มคะแนน 1 วินาที
+                    score++;
+                    scoreStatus.innerText = "ดีมาก! (+1)";
+                    scoreStatus.className = "text-sm font-medium mt-2 text-green-500";
+                }
+
+                // อัปเดตตัวเลขคะแนน
+                scoreDisplay.innerText = score;
+
+                // เปลี่ยนสีตัวเลขคะแนนตามค่าติดลบ/บวก
+                if (score < 0) {
+                    scoreDisplay.className = "text-6xl font-black text-red-500 transition-colors duration-300";
+                } else {
+                    scoreDisplay.className = "text-6xl font-black text-blue-500 transition-colors duration-300";
+                }
+
+            }, 1000);
+        }
+
+        // ลูปตรวจสอบระดับเสียง (ทำงานรัวๆ ตามเฟรมเรต)
+        function checkAudioLevel() {
+            if (!isListening) return;
+
+            const bufferLength = analyser.frequencyBinCount;
+            const dataArray = new Uint8Array(bufferLength);
+            analyser.getByteFrequencyData(dataArray);
+
+            let sum = 0;
+            for (let i = 0; i < bufferLength; i++) {
+                sum += dataArray[i];
+            }
+            const average = sum / bufferLength;
+
+            // คำนวณความดัง 0-100
+            volume = Math.min(100, (average / 255) * 100 * sensitivity);
+            updateVolumeUI(volume);
+
+            // ตรวจสอบกับ Threshold
+            if (volume > threshold) {
+                setCatState(true); // ปลุกแมว
+                
+                // ถือว่าตื่นแล้ว ล้างเวลาที่จะให้กลับไปนอน
+                clearTimeout(sleepTimeoutId);
+                
+                // ตั้งเวลาใหม่ให้หลับถ้าเงียบเกิน 1.5 วินาที
+                sleepTimeoutId = setTimeout(() => {
+                    if (isListening) setCatState(false);
+                }, 1500);
+            }
+
+            animationId = requestAnimationFrame(checkAudioLevel);
+        }
+
+        // จัดการ UI แถบเสียง
+        function updateVolumeUI(vol) {
+            volumeBar.style.width = `${vol}%`;
+            volumeText.innerText = `${vol.toFixed(0)} / 100`;
+
+            if (vol > threshold) {
+                volumeBar.classList.replace('bg-green-400', 'bg-red-500');
+                volumeText.classList.replace('text-green-500', 'text-red-500');
+            } else {
+                volumeBar.classList.replace('bg-red-500', 'bg-green-400');
+                volumeText.classList.replace('text-red-500', 'text-green-500');
+            }
+        }
+
+        // จัดการสถานะและหน้าตาของแมว
+        function setCatState(awake) {
+            if (isAwake === awake) return; // ถ้าสถานะเดิมไม่ต้องเปลี่ยน UI ให้เปลืองทรัพยากร
+            isAwake = awake;
+
+            if (awake) {
+                // อัปเดต UI ให้แมวตื่น
+                mainContainer.classList.replace('bg-blue-50', 'bg-red-50');
+                catBg.classList.replace('bg-blue-200', 'bg-red-200');
+                catBg.classList.add('scale-110');
+                
+                catAsleep.classList.add('hidden');
+                catAwake.classList.remove('hidden');
+
+                catText.innerText = 'หนวกหูจังเลย! แง่ง!! 😾';
+                catText.classList.replace('text-blue-600', 'text-red-600');
+            } else {
+                // อัปเดต UI ให้แมวหลับ
+                mainContainer.classList.replace('bg-red-50', 'bg-blue-50');
+                catBg.classList.replace('bg-red-200', 'bg-blue-200');
+                catBg.classList.remove('scale-110');
+                
+                catAwake.classList.add('hidden');
+                catAsleep.classList.remove('hidden');
+
+                catText.innerText = 'คร่อก... ฟี้... 😴';
+                catText.classList.replace('text-red-600', 'text-blue-600');
+            }
+        }
+
+        // ผูกฟังก์ชันกับปุ่ม
+        btnStart.addEventListener('click', startListening);
+        btnStop.addEventListener('click', stopListening);
+
+    </script>
+</body>
+</html>
